@@ -1,0 +1,51 @@
+CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    username VARCHAR(50) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    role VARCHAR(20) DEFAULT 'operator',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS connections (
+    id SERIAL PRIMARY KEY,
+    com_port VARCHAR(20) NOT NULL,
+    baud_rate INTEGER NOT NULL,
+    status VARCHAR(20) DEFAULT 'DISCONNECTED',
+    connected_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS channels (
+    id SERIAL PRIMARY KEY,
+    channel_name VARCHAR(100) NOT NULL,
+    sensor_type VARCHAR(50),
+    unit VARCHAR(20),
+    min_range FLOAT,
+    max_range FLOAT,
+    enabled BOOLEAN DEFAULT true,
+    com_port VARCHAR(20) DEFAULT 'COM3',
+    baud_rate INTEGER DEFAULT 9600,
+    status VARCHAR(20) DEFAULT 'IDLE',
+    connection_id INTEGER REFERENCES connections(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS system_states (
+    id SERIAL PRIMARY KEY,
+    state VARCHAR(20) NOT NULL,
+    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS sensor_data (
+    id SERIAL PRIMARY KEY,
+    channel_id INTEGER REFERENCES channels(id) ON DELETE CASCADE,
+    value FLOAT NOT NULL,
+    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS alerts (
+    id SERIAL PRIMARY KEY,
+    channel_id INTEGER REFERENCES channels(id) ON DELETE CASCADE,
+    value FLOAT NOT NULL,
+    alert_type VARCHAR(20) NOT NULL,
+    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+

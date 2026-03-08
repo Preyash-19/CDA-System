@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Channel Data Acquisition System - Sign Up</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body class="login-body">
+    <div class="login-container glass-panel">
+        <div class="login-header">
+            <div class="logo"></div>
+            <h2>Channel Data Acquisition System</h2>
+            <p>Industrial Data Acquisition & Monitoring</p>
+        </div>
+        <form id="signupForm">
+            <div class="input-group">
+                <label for="username">Username</label>
+                <input type="text" id="username" placeholder="Choose a username" required>
+            </div>
+            <div class="input-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" placeholder="Min 6 characters" required minlength="6">
+            </div>
+            <div class="input-group">
+                <label for="confirmPassword">Confirm Password</label>
+                <input type="password" id="confirmPassword" placeholder="Repeat password" required>
+            </div>
+            <div class="error-message" id="signupError"></div>
+            <div id="signupSuccess"
+                style="color:var(--success); font-size:13px; margin-bottom:15px; text-align:center; display:none;">
+                Account created successfully! Redirecting...</div>
+            <button type="submit" id="btnSignup" class="btn btn-primary btn-block">Sign Up</button>
+
+            <div style="text-align:center; margin-top:20px; font-size:14px;">
+                <span style="color:var(--text-secondary)">Already have an account? </span>
+                <a href="/index.html" style="color:var(--primary); text-decoration:none; font-weight:500;">Sign In</a>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        document.getElementById('signupForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btnSignup');
+            const err = document.getElementById('signupError');
+            const succ = document.getElementById('signupSuccess');
+
+            err.textContent = '';
+            succ.style.display = 'none';
+
+            const u = document.getElementById('username').value;
+            const p = document.getElementById('password').value;
+            const cp = document.getElementById('confirmPassword').value;
+
+            if (p.length < 6) {
+                return err.textContent = 'Password must be at least 6 characters.';
+            }
+            if (p !== cp) {
+                return err.textContent = 'Passwords do not match.';
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Creating...';
+
+            try {
+                const res = await fetch('/api/signup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: u, password: p })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    succ.style.display = 'block';
+                    setTimeout(() => {
+                        window.location.href = '/index.html';
+                    }, 1500);
+                } else {
+                    err.textContent = data.message || 'Registration Failed';
+                    btn.disabled = false;
+                    btn.textContent = 'Sign Up';
+                }
+            } catch (error) {
+                err.textContent = 'Server connection failed.';
+                btn.disabled = false;
+                btn.textContent = 'Sign Up';
+            }
+        });
+    </script>
+</body>
+
+</html>

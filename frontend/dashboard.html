@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Channel Data Acquisition System - Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
+</head>
+
+<body class="dashboard-body">
+
+    <div class="sidebar glass-panel">
+        <div class="sidebar-brand">
+            <div class="brand-icon"></div>
+            <span>Channel Data Acquisition System</span>
+        </div>
+        <ul class="nav-links">
+            <li class="active" data-view="dashboard">Dashboard</li>
+            <li data-view="history">History</li>
+            <li data-view="alerts">Alerts</li>
+            <li data-view="export">Export</li>
+            <li data-view="users" id="nav-users" style="display:none;">Users</li>
+            <li data-view="settings">Settings</li>
+        </ul>
+        <div class="user-info">
+            <span id="userNameDisplay">Operator</span>
+            <button id="logoutBtn" class="btn btn-outline btn-sm">Logout</button>
+        </div>
+    </div>
+
+    <div class="main-content">
+
+        <div class="topbar glass-panel">
+            <div class="dashboard-controls">
+                <select id="connMode" class="input-sm" title="Mode">
+                    <option value="simulator">Simulator</option>
+                    <option value="serial">Serial</option>
+                </select>
+                <select id="newChPort" class="input-sm" title="COM Port">
+                    <option value="COM1">COM1</option>
+                    <option value="COM2">COM2</option>
+                    <option value="COM3" selected>COM3</option>
+                    <option value="COM4">COM4</option>
+                    <option value="COM5">COM5</option>
+                    <option value="COM6">COM6</option>
+                </select>
+                <select id="newChBaud" class="input-sm" title="Baud Rate">
+                    <option value="9600" selected>9600</option>
+                    <option value="19200">19200</option>
+                    <option value="38400">38400</option>
+                    <option value="57600">57600</option>
+                    <option value="115200">115200</option>
+                </select>
+                <select id="newChPrefix" class="input-sm" title="Channel">
+                    <option value="CH01">CH01</option>
+                    <option value="CH02">CH02</option>
+                    <option value="CH03">CH03</option>
+                    <option value="CH04">CH04</option>
+                    <option value="CH05">CH05</option>
+                    <option value="CH06">CH06</option>
+                    <option value="CH07">CH07</option>
+                    <option value="CH08">CH08</option>
+                </select>
+                <select id="newChType" class="input-sm" title="Sensor Type">
+                    <option value="Temperature">Temp</option>
+                    <option value="Humidity">Hum</option>
+                    <option value="Pressure">Press</option>
+                    <option value="Voltage">Volt</option>
+                    <option value="Current">Curr</option>
+                    <option value="Flow">Flow</option>
+                    <option value="Level">Level</option>
+                    <option value="Speed">Speed</option>
+                    <option value="Custom">Custom</option>
+                </select>
+                <button id="btnAddSensor" class="btn btn-outline btn-sm">Add Channel</button>
+                <button id="btnAddSensorOnly" class="btn btn-primary btn-sm">Add Sensor</button>
+                <button id="btnTopConnect" class="btn btn-primary btn-sm">Connect</button>
+                <button id="btnTopDisconnect" class="btn btn-outline btn-sm" disabled>Disconnect</button>
+                <button id="btnTopStart" class="btn btn-success btn-sm" disabled>Start</button>
+                <button id="btnTopStop" class="btn btn-warning btn-sm" disabled>Stop</button>
+            </div>
+        </div>
+
+        <!-- View Containers -->
+        <div id="view-dashboard" class="content-view active">
+
+            <div class="summary-cards">
+                <div class="stat-card">
+                    <div class="stat-title">Active Channels</div>
+                    <div class="stat-value" id="statActive">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-title text-success">Normal</div>
+                    <div class="stat-value text-success" id="statNormal">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-title text-warning">Warning</div>
+                    <div class="stat-value text-warning" id="statWarning">0</div>
+                </div>
+                <!-- Alarm Stat Card Removed Phase 6 -->
+            </div>
+
+            <div class="dashboard-grid">
+
+                <!-- Channel Cards Wrapper -->
+                <div class="channels-section glass-panel">
+                    <div class="section-header">Live Channels</div>
+                    <div class="channels-grid" id="channelsGrid">
+                        <!-- Cards injected via JS -->
+                    </div>
+                </div>
+
+                <!-- Right Column: Graph and Terminal -->
+                <div class="right-col">
+                    <div class="graph-panel glass-panel">
+                        <div class="section-header">Live Graph - <span id="graphChannelName">None</span></div>
+                        <div class="chart-container">
+                            <canvas id="liveChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Terminal spanning bottom -->
+            <div class="terminal-resizer" id="terminalResizer">
+                <div class="resize-grip"></div>
+            </div>
+            <div class="terminal-panel glass-panel" id="terminalPanel">
+                <div class="section-header" style="display: flex; justify-content: space-between; align-items: center;">
+                    <span>Serial Terminal</span>
+                    <button id="btnClearTerminal" class="btn btn-outline btn-sm">Clear</button>
+                </div>
+                <div class="terminal-window" id="terminalWindow"></div>
+            </div>
+        </div>
+
+        <!-- History View -->
+        <div id="view-history" class="content-view glass-panel">
+            <div class="section-header">Data Logging History</div>
+            <div class="filter-bar">
+                <select id="histChannelFilter" class="input-sm">
+                    <option value="">All Channels</option>
+                </select>
+                <input type="datetime-local" id="histStartFilter" class="input-sm">
+                <input type="datetime-local" id="histEndFilter" class="input-sm">
+                <button id="btnFetchHistory" class="btn btn-primary btn-sm">Fetch Logs</button>
+                <div id="histLoading" class="loading-spinner" style="display:none;">Loading...</div>
+            </div>
+            <table class="data-table" id="historyTable">
+                <thead>
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>Channel ID</th>
+                        <th>Channel Name</th>
+                        <th>Value</th>
+                        <th>Unit</th>
+                    </tr>
+                </thead>
+                <tbody><!-- Injected via JS --></tbody>
+            </table>
+        </div>
+
+        <!-- Alerts View -->
+        <div id="view-alerts" class="content-view glass-panel">
+            <div class="section-header">System Alerts</div>
+            <div class="filter-bar">
+                <button id="btnFetchAlerts" class="btn btn-primary btn-sm">Refresh Alerts</button>
+                <div id="alertsLoading" class="loading-spinner" style="display:none;">Loading...</div>
+            </div>
+            <table class="data-table" id="alertsTable">
+                <thead>
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>Channel Name</th>
+                        <th>Type</th>
+                        <th>Value</th>
+                    </tr>
+                </thead>
+                <tbody><!-- Injected via JS --></tbody>
+            </table>
+        </div>
+
+        <!-- Export View -->
+        <div id="view-export" class="content-view glass-panel" style="padding: 0;">
+            <div class="section-header">Data Export</div>
+            <div class="export-grid">
+                <div class="config-panel">
+                    <div class="input-group">
+                        <div
+                            style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;">
+                            <label style="margin-bottom:0;">Select Channels to Export</label>
+                            <div class="export-actions">
+                                <button id="btnSelectAll" class="btn btn-outline btn-sm">Select All</button>
+                                <button id="btnClearAll" class="btn btn-outline btn-sm">Clear</button>
+                            </div>
+                        </div>
+                        <div id="exportChannelsList" class="checkbox-list">
+                            <!-- Injected via JS -->
+                        </div>
+                    </div>
+
+                    <div class="input-group" style="display: flex; gap: 20px;">
+                        <div style="flex: 1;">
+                            <label>Start Time</label>
+                            <input type="datetime-local" id="exportStart" class="input-sm form-control"
+                                style="width:100%;">
+                        </div>
+                        <div style="flex: 1;">
+                            <label>End Time</label>
+                            <input type="datetime-local" id="exportEnd" class="input-sm form-control"
+                                style="width:100%;">
+                        </div>
+                    </div>
+
+                    <div class="input-group">
+                        <label>Export Format</label>
+                        <div class="format-cards" id="exportFormatCards">
+                            <div class="format-card selected" data-format="csv">
+                                <div class="format-title">CSV Export</div>
+                                <div class="format-desc">Best for spreadsheets and Excel.</div>
+                            </div>
+                            <div class="format-card" data-format="json">
+                                <div class="format-title">JSON Export</div>
+                                <div class="format-desc">Best for raw data and APIs.</div>
+                            </div>
+                        </div>
+                        <input type="hidden" id="exportFormat" value="csv">
+                    </div>
+                </div>
+
+                <div class="summary-panel">
+                    <div class="summary-card glass-panel" style="height: 100%;">
+                        <div class="section-header"
+                            style="background:transparent; border-bottom: 1px solid var(--panel-border);">Export Summary
+                        </div>
+                        <div style="padding: 20px; display: flex; flex-direction: column; gap: 15px;">
+                            <div class="summary-item">
+                                <span class="summary-label">Selected Channels:</span>
+                                <span class="summary-val" id="sumChannels">0</span>
+                            </div>
+                            <div class="summary-item">
+                                <span class="summary-label">Time Range:</span>
+                                <span class="summary-val" id="sumTime">All Time</span>
+                            </div>
+                            <div class="summary-item">
+                                <span class="summary-label">Format:</span>
+                                <span class="summary-val text-primary" id="sumFormat"
+                                    style="text-transform: uppercase;">CSV</span>
+                            </div>
+
+                            <div class="summary-item"
+                                style="margin-top: 15px; border-top: 1px solid var(--panel-border); padding-top: 20px;">
+                                <span class="summary-label" style="font-size: 14px;">Estimated Records:</span>
+                                <span class="summary-val text-success" id="sumRecords"
+                                    style="font-size: 18px; font-weight: 700;">--</span>
+                            </div>
+
+                            <div style="margin-top: auto; padding-top: 30px;">
+                                <div id="exportEmptyState" class="text-warning"
+                                    style="font-size: 13px; text-align: center; margin-bottom: 15px;">
+                                    Please select at least one channel to export.
+                                </div>
+                                <button id="btnExport" class="btn btn-success btn-block btn-lg" disabled
+                                    style="padding: 14px; font-size: 15px; display:flex; align-items:center; justify-content:center; gap: 8px;">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                        <polyline points="7 10 12 15 17 10"></polyline>
+                                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                                    </svg>
+                                    <span id="btnExportText">Download Export</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-settings" class="content-view glass-panel">
+            <div class="section-header">Channel Configurations</div>
+
+            <!-- Add New Sensor form removed from Settings and migrated to Dashboard topbar (Phase 5) -->
+
+            <table class="data-table" id="settingsTable">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Type</th>
+                        <th>Unit</th>
+                        <th>Min Range</th>
+                        <th>Max Range</th>
+                        <th>Enabled</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Injected via JS -->
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Users View (Admin Only) -->
+        <div id="view-users" class="content-view glass-panel">
+            <div class="section-header" style="display:flex; justify-content:space-between; align-items:center;">
+                <span>User Management</span>
+                <button id="btnShowAddUser" class="btn btn-primary btn-sm">Add User</button>
+            </div>
+
+            <div id="addUserForm" class="export-form"
+                style="max-width: 400px; padding: 20px; display: none; background: rgba(0,0,0,0.2); border-radius: 6px; margin-bottom: 20px;">
+                <div class="input-group">
+                    <label>Username</label>
+                    <input type="text" id="newUsername" class="input-sm">
+                </div>
+                <div class="input-group">
+                    <label>Password</label>
+                    <input type="password" id="newPassword" class="input-sm">
+                </div>
+                <div class="input-group">
+                    <label>Role</label>
+                    <select id="newUserRole" class="input-sm">
+                        <option value="Admin">Admin (Full Access)</option>
+                        <option value="Operator" selected>Operator (Control Sensors)</option>
+                        <option value="Viewer">Viewer (Dashboard Only)</option>
+                    </select>
+                </div>
+                <div style="display:flex; gap:10px; margin-top:15px;">
+                    <button id="btnSaveUser" class="btn btn-success btn-sm" style="flex:1;">Save User</button>
+                    <button id="btnCancelUser" class="btn btn-outline btn-sm">Cancel</button>
+                </div>
+            </div>
+
+            <table class="data-table" id="usersTable">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Username</th>
+                        <th>Role</th>
+                        <th>Created Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Injected via JS -->
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+    <script src="script.js"></script>
+</body>
+
+</html>

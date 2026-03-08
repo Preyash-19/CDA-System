@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Channel Data Acquisition System - Login</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body class="login-body">
+    <div class="login-container glass-panel">
+        <div class="login-header">
+            <div class="logo"></div>
+            <h2>Channel Data Acquisition System</h2>
+            <p>Industrial Data Acquisition & Monitoring</p>
+        </div>
+        <form id="loginForm">
+            <div class="input-group">
+                <label for="username">Username</label>
+                <input type="text" id="username" placeholder="Enter username" required>
+            </div>
+            <div class="input-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" placeholder="Enter password" required>
+            </div>
+            <div class="error-message" id="loginError"></div>
+            <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+            <div style="text-align:center; margin-top:20px; font-size:14px;">
+                <span style="color:var(--text-secondary)">Don't have an account? </span>
+                <a href="/signup.html" style="color:var(--primary); text-decoration:none; font-weight:500;">Sign Up</a>
+            </div>
+        </form>
+    </div>
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const u = document.getElementById('username').value;
+            const p = document.getElementById('password').value;
+            const res = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: u, password: p })
+            });
+            const data = await res.json();
+            if (data.success) {
+                localStorage.setItem('daq_token', data.token);
+                localStorage.setItem('daq_user', JSON.stringify(data.user));
+                window.location.href = '/dashboard.html';
+            } else {
+                document.getElementById('loginError').textContent = data.message || 'Access Denied';
+            }
+        });
+    </script>
+</body>
+
+</html>
